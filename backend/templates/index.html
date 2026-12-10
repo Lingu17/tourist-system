@@ -1,102 +1,103 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8" />
-    <title>Smart Trip Planner – Multi-Agent Tourism</title>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
-
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Plan a trip from one sentence: location, 7-day forecast, local time and nearby attractions on a map." />
+  <title>Smart Trip Planner</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
 </head>
 <body>
-<div class="app-wrapper">
-    <div class="card">
-        <h1 class="title">Smart Trip Planner</h1>
-        <p class="subtitle">
-            Ask me about any place in the world.<br />
-            <span class="example">
-                Example: I'm going to go to Mysuru, let's plan my trip.
-            </span>
-        </p>
-
-        <form id="trip-form">
-            <label for="user-input" class="label">Describe your plan or question:</label>
-            <textarea
-                id="user-input"
-                rows="3"
-                placeholder="I'm going to go to Bangalore, what is the temperature there?"
-            ></textarea>
-            <button type="submit" id="submit-btn">Ask Tourism Agent</button>
-        </form>
-
-        <div id="loader" class="loader hidden">
-            Talking to weather &amp; places agents...
-        </div>
-
-        <div id="response" class="response hidden" aria-live="polite">
-            <h2>Result</h2>
-            <pre id="response-text"></pre>
-        </div>
-
-        <footer class="footer">
-            Multi-Agent System • Geocoding (Nominatim) • Weather (Open-Meteo) • Places (Overpass / OSM)
-        </footer>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">✈</span> Smart Trip Planner</a>
+      <div class="units" role="group" aria-label="Temperature unit">
+        <button type="button" class="unit active" data-unit="C" aria-pressed="true">°C</button>
+        <button type="button" class="unit" data-unit="F" aria-pressed="false">°F</button>
+      </div>
     </div>
-</div>
+  </header>
 
-<script>
-document.addEventListener("DOMContentLoaded", () => {
-    const form = document.getElementById("trip-form");
-    const input = document.getElementById("user-input");
-    const responseBox = document.getElementById("response");
-    const responseText = document.getElementById("response-text");
-    const loader = document.getElementById("loader");
-    const submitBtn = document.getElementById("submit-btn");
+  <main class="wrap layout">
+    <section class="panel chat-panel" aria-label="Trip assistant">
+      <div class="chat" id="chat" aria-live="polite">
+        <div class="msg bot">Hi! Tell me where you're going and I'll find the place, the forecast and what to see.</div>
+      </div>
 
-    // Enter submits, Shift+Enter adds a new line.
-    input.addEventListener("keydown", (e) => {
-        if (e.key === "Enter" && !e.shiftKey) {
-            e.preventDefault();
-            form.requestSubmit();
-        }
-    });
+      <div class="chips" id="suggestions" aria-label="Suggestions">
+        <button type="button" class="chip">I'm going to Mysuru, let's plan my trip</button>
+        <button type="button" class="chip">What is the weather in Goa?</button>
+        <button type="button" class="chip">Places to visit in Paris and the temperature</button>
+        <button type="button" class="chip">Things to do in Tokyo</button>
+      </div>
 
-    form.addEventListener("submit", async (e) => {
-        e.preventDefault();
-        const message = input.value.trim();
-        if (!message) {
-            input.focus();
-            return;
-        }
+      <form id="trip-form" class="composer">
+        <label for="user-input" class="sr-only">Describe your plan or question</label>
+        <textarea id="user-input" rows="2" maxlength="500"
+          placeholder="e.g. I'm going to Jaipur next week, what's the weather?"></textarea>
+        <button type="submit" id="submit-btn" class="btn">Plan</button>
+      </form>
 
-        loader.classList.remove("hidden");
-        responseBox.classList.add("hidden");
-        submitBtn.disabled = true;
-        submitBtn.textContent = "Thinking...";
+      <div class="recent" id="recentWrap" hidden>
+        <span class="muted">Recent:</span>
+        <div id="recent" class="recent-list"></div>
+      </div>
+    </section>
 
-        try {
-            const res = await fetch("/api/query", {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify({ message })
-            });
+    <section class="results" id="results" hidden aria-label="Trip details">
+      <div class="panel place-card">
+        <div>
+          <h1 id="placeName"></h1>
+          <p class="muted" id="placeFull"></p>
+          <p class="muted small" id="localTime"></p>
+        </div>
+        <div class="place-meta">
+          <button type="button" class="btn btn-ghost" id="copyBtn">Copy plan</button>
+          <button type="button" class="btn btn-ghost" id="shareBtn">Copy link</button>
+          <button type="button" class="btn btn-ghost" id="printBtn">Print</button>
+        </div>
+      </div>
 
-            const data = await res.json().catch(() => ({}));
-            responseText.textContent = data.reply || "No response.";
-            responseBox.classList.remove("hidden");
-        } catch (err) {
-            console.error(err);
-            responseText.textContent = "Something went wrong. Please try again.";
-            responseBox.classList.remove("hidden");
-        } finally {
-            loader.classList.add("hidden");
-            submitBtn.disabled = false;
-            submitBtn.textContent = "Ask Tourism Agent";
-        }
-    });
-});
-</script>
+      <div class="panel weather-card" id="weatherCard">
+        <div class="now">
+          <span class="now-icon" id="nowIcon"></span>
+          <div>
+            <div class="now-temp" id="nowTemp"></div>
+            <div class="muted" id="nowDesc"></div>
+          </div>
+          <dl class="now-stats">
+            <div><dt>Rain today</dt><dd id="nowRain">—</dd></div>
+            <div><dt>Wind</dt><dd id="nowWind">—</dd></div>
+          </dl>
+        </div>
+        <p class="sun muted" id="sunTimes"></p>
+        <ol class="forecast" id="forecast"></ol>
+        <p class="source muted" id="weatherSource"></p>
+      </div>
+
+      <div class="panel tips-card" id="tipsCard" hidden>
+        <h2>Travel tips for today</h2>
+        <ul class="tips" id="tips"></ul>
+      </div>
+
+      <div class="panel map-card">
+        <div id="map" role="region" aria-label="Map of the destination and attractions"></div>
+        <ol class="places" id="places"></ol>
+        <p class="empty muted" id="placesEmpty" hidden>No attractions found within 5 km.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap footer">
+    Data: OpenStreetMap, Open-Meteo, MET Norway, Wikipedia · Built by
+    <a href="https://github.com/Lingu17">Lingraj Malipatil</a>
+  </footer>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
 </body>
 </html>

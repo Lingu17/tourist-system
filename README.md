@@ -4,7 +4,7 @@
 
 <p align="center">
   <strong>A multi-agent travel assistant built on open data.</strong><br />
-  Type where you are going in plain words and get the location, today's weather and places worth visiting.
+  Type where you are going in plain words and get the location on a map, a 7-day forecast, practical travel tips and places worth visiting.
 </p>
 
 <p align="center">
@@ -16,7 +16,9 @@
   <img src="https://img.shields.io/badge/Maps-OpenStreetMap-7EBC6F?style=flat-square" alt="OpenStreetMap" />
   <img src="https://img.shields.io/badge/Weather-Open--Meteo-0EA5E9?style=flat-square" alt="Open-Meteo" />
   <img src="https://img.shields.io/badge/API%20keys-none%20required-111827?style=flat-square" alt="No API keys required" />
+  <img src="https://img.shields.io/badge/Map-Leaflet-199900?style=flat-square" alt="Leaflet map" />
   <img src="https://img.shields.io/badge/Hosting-Render-46E3B7?style=flat-square" alt="Hosted on Render" />
+  <img src="https://img.shields.io/badge/Tests-30%20passing-0A9EDC?style=flat-square" alt="30 tests passing" />
 </p>
 
 <p align="center">
@@ -33,65 +35,76 @@
 
 ## The product
 
-Planning a day trip usually means three tabs: a map to find the place, a forecast, and a list of things to see.
+Planning a day trip usually means four tabs: a map, a forecast, a list of things to see and a note of what to pack.
 
-**Smart Trip Planner answers all three from one sentence.** Write *"I'm going to Mysuru, let's plan my trip"* and a set of small, cooperating agents find the place, check the weather and list nearby attractions, using only free, open APIs.
+**Smart Trip Planner answers all of it from one sentence.** Write *"I'm going to Mysuru, let's plan my trip"* and a set of small, cooperating agents find the place, check the week's weather, list nearby attractions and turn the forecast into everyday advice, using only free, open APIs and no keys.
 
 | Capability | What you can do |
 | :--- | :--- |
-| **Plain-language requests** | Ask naturally: "I'm going to Mysuru", "What is the weather in Goa?", "Places to visit in Paris and the temperature". |
-| **Place lookup** | The destination is geocoded with OpenStreetMap Nominatim, including its full display name. |
-| **Weather** | Current temperature and the day's highest chance of rain from Open-Meteo, in the destination's time zone, with MET Norway as a temperature fallback. |
-| **Attractions** | Up to five named attractions and parks within 5 km, from the Overpass API, or nearby Wikipedia landmarks when Overpass is busy. |
-| **Intent-aware replies** | Ask for weather only, places only, or both; a bare city name defaults to places. |
-| **Clear failures** | Unknown places, empty or oversized messages, empty results and API errors return a readable message instead of a crash. |
+| **Plain-language requests** | Ask naturally: "I'm going to Mysuru", "What is the weather in Goa?", "Things to do in New York". |
+| **Interactive map** | The destination and every attraction appear as numbered pins on an OpenStreetMap (Leaflet) map; hovering a place pans to it. |
+| **7-day forecast** | Daily highs, lows, conditions and rain chance, plus current temperature, wind and today's rain chance. |
+| **Local time, sunrise and sunset** | See the destination's local time and today's daylight hours. |
+| **Travel tips for today** | Umbrella alerts, what to wear for the temperature, strong-wind warnings and the golden-hour time for photos. |
+| **Best day to go out** | Picks the driest, comfortable day of the week for outdoor sightseeing. |
+| **Attractions with distances** | Up to eight named sights within 5 km, with their type, distance from the centre and a link to OpenStreetMap or Wikipedia. |
+| **One-tap directions** | Walking directions from the city centre to any attraction. |
+| **°C / °F toggle** | Switch units instantly; the choice is remembered. |
+| **Recent searches and shareable links** | The last five trips are one click away, and every plan has a URL (`?q=...`) you can share. |
+| **Copy or print the plan** | Copy a plain-text itinerary (forecast, places, tips) or print a clean page. |
+| **Suggestion chips** | Start with ready-made example questions. |
+| **Resilient data sources** | Every source has a fallback (Open-Meteo geocoding, an Overpass mirror, Wikipedia, MET Norway) and responses are cached for 10 minutes. |
+| **Clear failures** | Unknown places, empty or oversized messages and API errors return a readable message instead of a crash. |
 
 ### A workflow you can follow
 
-**Ask → extract the place → geocode → forecast → find attractions → reply**
+**Ask → extract the place → geocode → forecast + attractions in parallel → map, tips and reply → share or print**
 
 ```text
 You:  What is the weather in Mysuru?
-Bot:  In Mysuru it's currently 26.1°C with a chance of 100% to rain.
+Bot:  In Mysuru it's currently 29.6°C with a chance of 0% to rain.
 ```
 
-*A real reply from a local run on 18 October 2026. Values are live from Open-Meteo; a places request appends up to five attractions on separate lines.*
+*A real reply from a local run on 10 December 2026. Values are live from Open-Meteo.*
 
 ## Engineering decisions
 
 | Engineering problem | Implementation | Inspect the code |
 | :--- | :--- | :--- |
-| One request needs three different data sources | Each source has its own agent (`GeocodingAgent`, `WeatherAgent`, `PlacesAgent`); a `TourismAgent` orchestrates them. | [`backend/app.py`](backend/app.py) |
-| Users don't type clean city names | The place is cut from the text after "to", trimmed at punctuation and conjunctions, then stripped of stop words like "going", "trip" and "weather". | [`_extract_place`](backend/app.py#L327) |
-| Users ask for different things | Keyword intent detection decides between weather, places or both, and defaults to places for a bare city name. | [`handle_request`](backend/app.py#L239) |
-| Free public APIs are slow or down sometimes | Each source has a fallback (an Overpass mirror, then Wikipedia; MET Norway for weather), calls have short timeouts and run in parallel, and failures are logged with the HTTP status and turned into a friendly reply. | [`WeatherAgent`](backend/app.py#L44), [`PlacesAgent`](backend/app.py#L101) |
-| Public APIs require an identifying client | Every request sends a descriptive `User-Agent` with a contact address, as the Nominatim and Overpass usage policies ask. | [`client_headers`](backend/app.py#L23) |
+| One request needs several data sources | Each source has its own agent (`GeocodingAgent`, `WeatherAgent`, `PlacesAgent`); `TourismAgent` orchestrates them and runs weather and places in parallel. | [`agents.py`](backend/agents.py) |
+| Users don't type clean city names | The place is taken after the last "to / in / at / for" that is followed by a real word, trimmed at punctuation and conjunctions, then stripped of stop words. | [`_extract_place`](backend/agents.py) |
+| Some servers are blocked by Nominatim (HTTP 403) | Geocoding falls back to Open-Meteo's keyless geocoder. | [`GeocodingAgent`](backend/agents.py) |
+| Overpass is often at capacity | Short timeouts, a mirror, then nearby Wikipedia landmarks filtered by their description. | [`PlacesAgent`](backend/agents.py) |
+| Repeated questions hammer free APIs | A thread-safe 10-minute TTL cache wraps every HTTP call. | [`TTLCache`](backend/agents.py) |
+| The UI needs data, older clients need text | `POST /api/plan` returns structured JSON; the original `POST /api/query` still returns `{"reply"}`. | [`app.py`](backend/app.py) |
+| Public APIs require an identifying client | Every request sends a descriptive `User-Agent` with the project URL, plus a contact address when `CONTACT_EMAIL` is set. | [`client_headers`](backend/agents.py) |
+| API text is shown in the page | The front end builds the DOM with `textContent`, never `innerHTML`. | [`app.js`](backend/static/js/app.js) |
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    UI[Chat page<br/>templates/index.html] -->|POST /api/query| API[Flask app]
+    UI[Chat + map page<br/>templates/index.html, static/js/app.js] -->|POST /api/plan| API[Flask app]
     API --> T[TourismAgent<br/>intent + place extraction]
-    T --> G[GeocodingAgent<br/>Nominatim]
-    T --> W[WeatherAgent<br/>Open-Meteo, MET Norway]
-    T --> P[PlacesAgent<br/>Overpass API, Wikipedia]
-    G & W & P --> T
-    T -->|reply| UI
+    T --> G[GeocodingAgent<br/>Nominatim → Open-Meteo geocoding]
+    T --> W[WeatherAgent<br/>Open-Meteo 7-day → MET Norway]
+    T --> P[PlacesAgent<br/>Overpass → mirror → Wikipedia]
+    G & W & P -.-> C[(10-min TTL cache)]
+    T -->|place, forecast, places, reply| UI
+    UI --> M[Leaflet map, tips, forecast cards]
 ```
 
-- **Backend:** one Flask app ([`backend/app.py`](backend/app.py)) with the agents and three routes: `GET /` (chat page), `POST /api/query` (agent reply) and `GET /healthz` (health check).
-- **Frontend:** a server-rendered chat page ([`backend/templates/index.html`](backend/templates/index.html)) with its stylesheet in [`backend/static/css`](backend/static/css).
-- **Data:** no database and no API keys; everything comes from public OpenStreetMap, Open-Meteo, MET Norway and Wikipedia services.
+- **Backend:** Flask ([`backend/app.py`](backend/app.py)) with routes `GET /`, `POST /api/plan`, `POST /api/query` and `GET /healthz`; the agents live in [`backend/agents.py`](backend/agents.py).
+- **Frontend:** a server-rendered page with vanilla JavaScript ([`backend/static/js/app.js`](backend/static/js/app.js)), Leaflet for the map and a light, responsive stylesheet.
+- **Data:** no database and no API keys; everything comes from OpenStreetMap, Open-Meteo, MET Norway and Wikipedia.
 
 <details>
 <summary><strong>Scope and known limitations</strong></summary>
 
 - Intent detection and place extraction are keyword rules, not a language model, so unusual phrasing can pick the wrong words as the place.
-- Attractions are limited to OpenStreetMap nodes tagged as attractions or parks within 5 km, so coverage depends on map data. The Wikipedia fallback keeps articles whose short description names a sight (palace, museum, temple, park...), so it can miss places or include a few less touristy ones.
-- Weather is the current temperature plus the day's peak rain probability, not a multi-day forecast.
-- Public APIs have rate limits; heavy use should add caching.
-- On the hosted demo, Open-Meteo calls currently fail, so replies give the MET Norway temperature without a rain chance. Local runs include it.
+- Attractions come from OpenStreetMap tags within 5 km, so coverage depends on map data. When Overpass is busy the Wikipedia fallback returns fewer, landmark-only results.
+- Travel tips are simple rules on temperature, rain and wind, not personalised advice.
+- The MET Norway fallback gives the current temperature only (no daily forecast or rain chance).
 
 </details>
 
@@ -106,12 +119,12 @@ pip install -r requirements.txt
 python app.py
 ```
 
-Open [http://127.0.0.1:5000](http://127.0.0.1:5000). Before heavy use, set the `CONTACT_EMAIL` environment variable to your own address; the public APIs use it to identify the client.
+Open [http://127.0.0.1:5000](http://127.0.0.1:5000).
 
 **API:**
 
 ```bash
-curl -X POST http://127.0.0.1:5000/api/query \
+curl -X POST http://127.0.0.1:5000/api/plan \
   -H "Content-Type: application/json" \
   -d '{"message": "I am going to Mysuru, what is the weather?"}'
 ```
@@ -123,7 +136,7 @@ pip install -r requirements-dev.txt
 python -m pytest
 ```
 
-**Configuration:** `CONTACT_EMAIL` (identifies the client to public APIs), `PORT` (default 5000) and `FLASK_DEBUG=1` for auto-reload during development.
+**Configuration:** `CONTACT_EMAIL` (optional contact sent to the public APIs), `PORT` (default 5000) and `FLASK_DEBUG=1` for auto-reload during development.
 
 **Production:** the app is served with Gunicorn on Render, for example `gunicorn app:app` with `backend` as the root directory.
 
@@ -132,12 +145,13 @@ python -m pytest
 ```text
 tourist-system/
 └── backend/
-    ├── app.py                 Agents, intent detection, Flask routes
+    ├── app.py                 Flask routes and input validation
+    ├── agents.py              Geocoding, weather and places agents, cache, orchestrator
     ├── requirements.txt       flask, requests, gunicorn
     ├── requirements-dev.txt   pytest
-    ├── tests/test_app.py      Offline tests for place extraction, intents and the API
-    ├── templates/index.html   Chat interface
-    └── static/css/styles.css  Styles
+    ├── tests/test_app.py      30 offline tests for parsing, intents, fallbacks and the API
+    ├── templates/index.html   Chat, forecast, tips and map layout
+    └── static/                css/styles.css, js/app.js
 ```
 
 ## Creator
