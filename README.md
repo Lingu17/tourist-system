@@ -44,7 +44,7 @@ Planning a day trip usually means three tabs: a map to find the place, a forecas
 | **Weather** | Current temperature and the day's highest chance of rain from Open-Meteo, in the destination's time zone, with MET Norway as a temperature fallback. |
 | **Attractions** | Up to five named attractions and parks within 5 km, from the Overpass API, or nearby Wikipedia landmarks when Overpass is busy. |
 | **Intent-aware replies** | Ask for weather only, places only, or both; a bare city name defaults to places. |
-| **Clear failures** | Unknown places, empty results and API errors return a readable message instead of a crash. |
+| **Clear failures** | Unknown places, empty or oversized messages, empty results and API errors return a readable message instead of a crash. |
 
 ### A workflow you can follow
 
@@ -80,7 +80,7 @@ flowchart LR
     T -->|reply| UI
 ```
 
-- **Backend:** one Flask app ([`backend/app.py`](backend/app.py)) with the agents and two routes: `GET /` and `POST /api/query`.
+- **Backend:** one Flask app ([`backend/app.py`](backend/app.py)) with the agents and three routes: `GET /` (chat page), `POST /api/query` (agent reply) and `GET /healthz` (health check).
 - **Frontend:** a server-rendered chat page ([`backend/templates/index.html`](backend/templates/index.html)) with its stylesheet in [`backend/static/css`](backend/static/css).
 - **Data:** no database and no API keys; everything comes from public OpenStreetMap, Open-Meteo, MET Norway and Wikipedia services.
 
@@ -116,6 +116,15 @@ curl -X POST http://127.0.0.1:5000/api/query \
   -d '{"message": "I am going to Mysuru, what is the weather?"}'
 ```
 
+**Tests** (offline; the public APIs are stubbed):
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest
+```
+
+**Configuration:** `CONTACT_EMAIL` (identifies the client to public APIs), `PORT` (default 5000) and `FLASK_DEBUG=1` for auto-reload during development.
+
 **Production:** the app is served with Gunicorn on Render, for example `gunicorn app:app` with `backend` as the root directory.
 
 ## Project map
@@ -125,6 +134,8 @@ tourist-system/
 └── backend/
     ├── app.py                 Agents, intent detection, Flask routes
     ├── requirements.txt       flask, requests, gunicorn
+    ├── requirements-dev.txt   pytest
+    ├── tests/test_app.py      Offline tests for place extraction, intents and the API
     ├── templates/index.html   Chat interface
     └── static/css/styles.css  Styles
 ```

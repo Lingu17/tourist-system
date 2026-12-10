@@ -5,7 +5,6 @@
     <title>Smart Trip Planner – Multi-Agent Tourism</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
-    <!-- CSS: make sure file is at backend/static/css/style.css -->
     <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
 
 </head>
@@ -34,7 +33,7 @@
             Talking to weather &amp; places agents...
         </div>
 
-        <div id="response" class="response hidden">
+        <div id="response" class="response hidden" aria-live="polite">
             <h2>Result</h2>
             <pre id="response-text"></pre>
         </div>
@@ -54,11 +53,19 @@ document.addEventListener("DOMContentLoaded", () => {
     const loader = document.getElementById("loader");
     const submitBtn = document.getElementById("submit-btn");
 
+    // Enter submits, Shift+Enter adds a new line.
+    input.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.shiftKey) {
+            e.preventDefault();
+            form.requestSubmit();
+        }
+    });
+
     form.addEventListener("submit", async (e) => {
         e.preventDefault();
         const message = input.value.trim();
         if (!message) {
-            alert("Please type something first.");
+            input.focus();
             return;
         }
 
@@ -76,7 +83,7 @@ document.addEventListener("DOMContentLoaded", () => {
                 body: JSON.stringify({ message })
             });
 
-            const data = await res.json();
+            const data = await res.json().catch(() => ({}));
             responseText.textContent = data.reply || "No response.";
             responseBox.classList.remove("hidden");
         } catch (err) {

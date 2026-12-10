@@ -13,7 +13,7 @@ logging.basicConfig(level=logging.INFO, format="[%(levelname)s] %(message)s")
 log = logging.getLogger("tourist-system")
 
 
-# ----------------- AGENT CLASSES (your logic) -----------------
+# ----------------- AGENTS -----------------
 
 
 class GeocodingError(Exception):
@@ -258,7 +258,7 @@ class TourismAgent:
             lat, lon, display_name = self.geo_agent.geocode(place)
         except GeocodingError as e:
             log.info("Geocoding error: %s", e)
-            return "I don't know this place exist."
+            return f"Sorry, I couldn't find a place called \"{place}\". Please check the spelling."
 
         # Weather and places come from different services, so ask both at once.
         with ThreadPoolExecutor(max_workers=2) as pool:
@@ -384,11 +384,6 @@ class TourismAgent:
 # ----------------- FLASK APP -----------------
 
 
-# Make sure you have:
-# backend/
-#   app.py
-#   templates/index.html
-#   static/style.css  (or static/css/style.css)
 app = Flask(__name__, template_folder="templates", static_folder="static")
 
 # Contact address sent to the public APIs; set CONTACT_EMAIL to use your own.
@@ -399,21 +394,29 @@ agent = TourismAgent(
 
 @app.route("/")
 def index():
-    # index.html must be in backend/templates/
     return render_template("index.html")
+
+
+@app.route("/healthz")
+def healthz():
+    return jsonify({"status": "ok"})
 
 
 @app.route("/api/query", methods=["POST"])
 def api_query():
     try:
         data = request.get_json(force=True) or {}
+        if not isinstance(data, dict):
+            raise ValueError("JSON body must be an object")
     except Exception as e:
         log.error("JSON parsing error: %s", e)
         return jsonify({"reply": "Invalid request format."}), 400
 
-    message = (data.get("message") or "").strip()
+    message = str(data.get("message") or "").strip()
     if not message:
         return jsonify({"reply": "Please enter your question or trip plan."}), 400
+    if len(message) > 500:
+        return jsonify({"reply": "Please keep your message under 500 characters."}), 400
 
     try:
         reply = agent.handle_request(message)
@@ -425,5 +428,10 @@ def api_query():
 
 
 if __name__ == "__main__":
-    # Access at http://127.0.0.1:5000/
-    app.run(host="127.0.0.1", port=5000, debug=True)
+    # Local development server: http://127.0.0.1:5000/
+    # Production uses Gunicorn (see README). Set FLASK_DEBUG=1 for auto-reload.
+    app.run(
+        host=os.environ.get("HOST", "127.0.0.1"),
+        port=int(os.environ.get("PORT", "5000")),
+        debug=os.environ.get("FLASK_DEBUG") == "1",
+    )
