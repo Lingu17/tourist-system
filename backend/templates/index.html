@@ -46,6 +46,11 @@
         <span class="muted">Recent:</span>
         <div id="recent" class="recent-list"></div>
       </div>
+
+      <div class="saved" id="savedWrap" hidden>
+        <h2 class="mini-title">Saved trips</h2>
+        <ul id="savedTrips" class="saved-list"></ul>
+      </div>
     </section>
 
     <section class="results" id="results" hidden aria-label="Trip details">
@@ -59,6 +64,7 @@
           <button type="button" class="btn btn-ghost" id="copyBtn">Copy plan</button>
           <button type="button" class="btn btn-ghost" id="shareBtn">Copy link</button>
           <button type="button" class="btn btn-ghost" id="printBtn">Print</button>
+          <button type="button" class="btn btn-ghost" id="saveTripBtn">☆ Save trip</button>
         </div>
       </div>
 
@@ -84,6 +90,56 @@
         <ul class="tips" id="tips"></ul>
       </div>
 
+      <div class="panel planner-card" id="plannerCard">
+        <div class="planner-head">
+          <h2>Plan your days</h2>
+          <p class="muted small" id="tripFacts" aria-live="polite"></p>
+        </div>
+        <div class="planner-form">
+          <label>Start date <input type="date" id="tripStart"></label>
+          <label>Days <input type="number" id="tripDays" min="1" max="7" value="2"></label>
+          <label>Travellers <input type="number" id="tripPeople" min="1" max="20" value="2"></label>
+          <label class="check"><input type="checkbox" id="tripKids"> With kids</label>
+          <label class="check"><input type="checkbox" id="tripWork"> Work trip</label>
+        </div>
+        <ol class="itinerary" id="itinerary"></ol>
+        <div class="planner-actions">
+          <button type="button" class="btn btn-ghost" id="icsBtn">Add to calendar</button>
+          <button type="button" class="btn btn-ghost" id="sheetBtn">Download trip sheet</button>
+        </div>
+      </div>
+
+      <div class="two-col">
+        <div class="panel">
+          <div class="card-head">
+            <h2>Packing list</h2>
+            <span class="muted small" id="packCount"></span>
+          </div>
+          <ul class="packing" id="packing"></ul>
+          <button type="button" class="link-btn" id="packReset">Uncheck all</button>
+        </div>
+        <div class="panel">
+          <div class="card-head">
+            <h2>Trip budget</h2>
+            <label class="small">Currency
+              <select id="currency">
+                <option value="₹">₹ INR</option><option value="$">$ USD</option><option value="€">€ EUR</option>
+                <option value="£">£ GBP</option><option value="¥">¥ JPY</option>
+              </select>
+            </label>
+          </div>
+          <div class="budget-form" id="budgetForm">
+            <label>Stay / night <input type="number" min="0" step="100" data-b="stayPerNight" value="2500"></label>
+            <label>Food / person / day <input type="number" min="0" step="50" data-b="foodPerPersonDay" value="600"></label>
+            <label>Transport / day <input type="number" min="0" step="50" data-b="localTransportPerDay" value="500"></label>
+            <label>Tickets / person <input type="number" min="0" step="50" data-b="ticketsPerPerson" value="400"></label>
+            <label>Extras <input type="number" min="0" step="100" data-b="extras" value="1000"></label>
+          </div>
+          <table class="budget-table"><tbody id="budgetRows"></tbody></table>
+          <p class="budget-total" id="budgetTotal" aria-live="polite"></p>
+        </div>
+      </div>
+
       <div class="panel map-card">
         <div id="map" role="region" aria-label="Map of the destination and attractions"></div>
         <ol class="places" id="places"></ol>
@@ -98,6 +154,7 @@
   </footer>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="{{ url_for('static', filename='js/trip-tools.js') }}" defer></script>
   <script src="{{ url_for('static', filename='js/app.js') }}" defer></script>
 </body>
 </html>

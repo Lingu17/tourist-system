@@ -56,9 +56,30 @@ Planning a day trip usually means four tabs: a map, a forecast, a list of things
 | **Resilient data sources** | Every source has a fallback (Open-Meteo geocoding, an Overpass mirror, Wikipedia, MET Norway) and responses are cached for 10 minutes. |
 | **Clear failures** | Unknown places, empty or oversized messages and API errors return a readable message instead of a crash. |
 
+### Plan your days
+
+Once a destination is found, the planner turns it into a trip you can actually take. Everything is saved in your browser.
+
+| # | Tool | What it does |
+| :--- | :--- | :--- |
+| 1 | **Day-by-day itinerary** | Choose a start date, 1–7 days and travellers; attractions are spread over the days, with outdoor sights on the driest days. |
+| 2 | **Walking route** | Each day is ordered nearest-first from the city centre, with the distance and walking time of every leg and an estimate of hours needed. |
+| 3 | **Packing list** | Generated from the forecast and trip length (umbrella, sunscreen, warm layers, laundry bag), with options for kids or work; tick items off as you pack. |
+| 4 | **Trip budget** | Stay, food, local transport, tickets and extras in ₹, $, €, £ or ¥, with the total, per-person share and cost per day. |
+| 5 | **Departure countdown** | Days left until the trip starts. |
+| 6 | **Time difference** | How far the destination's clock is ahead of or behind yours. |
+| 7 | **Daylight planner** | Hours of daylight on the first day, when to start and when to head back (earlier on hot days). |
+| 8 | **Add to calendar** | An all-day `.ics` event for the whole trip with a packing reminder the day before. |
+| 9 | **Saved trips & visited places** | Star a trip to reopen it later with its dates, and tick attractions as visited. |
+| 10 | **Offline trip sheet** | Download forecast, itinerary, packing list and budget as a plain-text file for when you have no signal. |
+
+The logic is in [`static/js/trip-tools.js`](backend/static/js/trip-tools.js) and is unit-tested with `npm test` (Node 20+, no install).
+
 ### A workflow you can follow
 
 **Ask → extract the place → geocode → forecast + attractions in parallel → map, tips and reply → share or print**
+
+**"I'm going to Mysuru" → set 2 days from Friday → outdoor sights land on the dry day → tick the packing list → check the budget per person → add to calendar → download the trip sheet**
 
 ```text
 You:  What is the weather in Mysuru?
@@ -136,7 +157,13 @@ pip install -r requirements-dev.txt
 python -m pytest
 ```
 
-**Configuration:** `CONTACT_EMAIL` (optional contact sent to the public APIs), `PORT` (default 5000) and `FLASK_DEBUG=1` for auto-reload during development.
+**Front-end tests** (from the repository root, Node 20+):
+
+```bash
+npm test
+```
+
+**Configuration:** `CONTACT_EMAIL` (optional contact sent to the public APIs), `PORT` (default 5000; when it is set, `python app.py` listens on all interfaces as hosting platforms require) and `FLASK_DEBUG=1` for auto-reload during development.
 
 **Production:** the app is served with Gunicorn on Render, for example `gunicorn app:app` with `backend` as the root directory.
 
@@ -144,14 +171,16 @@ python -m pytest
 
 ```text
 tourist-system/
+├── package.json           npm test for the front-end trip tools
 └── backend/
     ├── app.py                 Flask routes and input validation
     ├── agents.py              Geocoding, weather and places agents, cache, orchestrator
     ├── requirements.txt       flask, requests, gunicorn
     ├── requirements-dev.txt   pytest
-    ├── tests/test_app.py      30 offline tests for parsing, intents, fallbacks and the API
+    ├── tests/test_app.py      31 offline tests for parsing, intents, fallbacks and the API
+    ├── tests/js/              node:test suite for the trip tools
     ├── templates/index.html   Chat, forecast, tips and map layout
-    └── static/                css/styles.css, js/app.js
+    └── static/                css/styles.css, js/app.js, js/trip-tools.js
 ```
 
 ## Creator

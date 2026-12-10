@@ -1,0 +1,9 @@
+{
+  "name": "smart-trip-planner",
+  "version": "2.1.0",
+  "private": true,
+  "description": "Front-end unit tests for the Smart Trip Planner trip tools.",
+  "scripts": {
+    "test": "node --test \"backend/tests/js/*.test.js\""
+  }
+}

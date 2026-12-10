@@ -37,7 +37,10 @@
       b.classList.toggle('active', on);
       b.setAttribute('aria-pressed', String(on));
     });
-    if (state.plan) renderWeather(state.plan.weather);
+    if (state.plan) {
+      renderWeather(state.plan.weather);
+      renderPlanner(state.plan);
+    }
   }
   document.querySelectorAll('.unit').forEach((b) => b.addEventListener('click', () => setUnit(b.dataset.unit)));
 
@@ -119,6 +122,7 @@
     renderWeather(plan.weather);
     renderPlaces(plan.place, plan.places);
     renderTips(plan.weather);
+    renderPlanner(plan);
   }
 
   const dayName = (iso, i) => (i === 0 ? 'Today' : new Date(`${iso}T12:00:00`).toLocaleDateString('en', { weekday: 'short' }));
@@ -229,7 +233,21 @@
       go.href = directionsUrl(center, p);
       go.target = '_blank';
       go.rel = 'noopener';
-      body.append(name, el('small', null, `${p.kind.charAt(0).toUpperCase() + p.kind.slice(1)} · ${p.distance_km} km away`), go);
+      const visitedKey = `trip-planner:visited:${center.display_name || center.name}`;
+      const seen = store.get(visitedKey, []);
+      const tick = el('label', 'visited');
+      const box = el('input');
+      box.type = 'checkbox';
+      box.checked = seen.includes(p.name);
+      li.classList.toggle('is-visited', box.checked);
+      box.addEventListener('change', () => {
+        const now = store.get(visitedKey, []).filter((n) => n !== p.name);
+        if (box.checked) now.push(p.name);
+        store.set(visitedKey, now);
+        li.classList.toggle('is-visited', box.checked);
+      });
+      tick.append(box, document.createTextNode('Visited'));
+      body.append(name, el('small', null, `${p.kind.charAt(0).toUpperCase() + p.kind.slice(1)} · ${p.distance_km} km away`), go, tick);
       li.append(el('span', 'num', String(i + 1)), body);
       li.addEventListener('mouseenter', () => state.map && state.map.panTo([p.lat, p.lon]));
       return li;
@@ -266,9 +284,231 @@
   $('shareBtn').addEventListener('click', (e) => copy(window.location.href, e.currentTarget));
   $('printBtn').addEventListener('click', () => window.print());
 
+  // ---------------- trip tools ----------------
+  const T = window.TripTools;
+  const SETTINGS_KEY = 'trip-planner:settings';
+  const SAVED_KEY = 'trip-planner:saved';
+  const todayISO = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+  const settings = Object.assign(
+    { start: todayISO(), days: 2, people: 2, kids: false, work: false, currency: '₹',
+      budget: { stayPerNight: 2500, foodPerPersonDay: 600, localTransportPerDay: 500, ticketsPerPerson: 400, extras: 1000 } },
+    store.get(SETTINGS_KEY, {}),
+  );
+  if (T.daysUntil(settings.start) === null || T.daysUntil(settings.start) < 0) settings.start = todayISO();
+  const saveSettings = () => store.set(SETTINGS_KEY, settings);
+  const placeKey = () => (state.plan ? state.plan.place.display_name : '');
+  const clampInt = (v, lo, hi, dflt) => {
+    const n = Math.round(Number(v));
+    return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : dflt;
+  };
+  const money = (n) => `${settings.currency}${Math.round(n).toLocaleString('en-IN')}`;
+
+  /** Forecast rows that fall on the trip's days (the forecast starts today). */
+  function tripForecast(w) {
+    if (!w || !w.daily.length) return [];
+    const offset = Math.max(0, T.daysUntil(settings.start) ?? 0);
+    return w.daily.slice(offset, offset + settings.days);
+  }
+
+  function renderFacts(plan) {
+    const facts = [];
+    const until = T.daysUntil(settings.start);
+    if (until === 0) facts.push('🧳 Leaving today');
+    else if (until > 0) facts.push(`🧳 ${until} day${until === 1 ? '' : 's'} to go`);
+    const w = plan.weather;
+    if (w && w.timezone && w.timezone !== 'UTC') {
+      const home = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      const diff = T.timeDifference(w.timezone, home);
+      if (diff) facts.push(`🕒 ${diff.text}`);
+    }
+    const first = tripForecast(w)[0] || (w && w.daily[0]);
+    const light = T.daylight(first);
+    if (light) facts.push(`☀️ ${light.hours} h ${light.minutes} min of daylight · start by ${light.start}, head back by ${light.backBy}${light.hot ? ' (hot: go early)' : ''}`);
+    if (until > 6) facts.push('Forecast covers the next 7 days only; check again closer to the date.');
+    $('tripFacts').textContent = facts.join('  ·  ');
+  }
+
+  function renderItinerary(plan) {
+    const days = T.itinerary(plan.place, plan.places, tripForecast(plan.weather), settings.days);
+    state.itinerary = days;
+    const start = new Date(`${settings.start}T12:00:00`);
+    $('itinerary').replaceChildren(...days.map((d) => {
+      const li = el('li');
+      const date = new Date(start.getTime() + (d.day - 1) * 86400000).toLocaleDateString('en', { weekday: 'short', day: 'numeric', month: 'short' });
+      const head = el('div', 'day-head');
+      head.append(el('span', null, `Day ${d.day} · ${date}`), el('span', null, d.weather ? `${d.weather.icon} ${temp(d.weather.max)}` : ''));
+      li.append(head);
+      const meta = d.weather ? `${d.weather.description}, rain ${d.weather.rain_chance ?? '?'}%` : 'No forecast for this day yet';
+      li.append(el('div', 'day-meta', d.stops.length ? `${meta} · ${d.total_km} km on foot · ~${d.hours} h` : meta));
+      if (d.stops.length) {
+        const ol = el('ol');
+        d.stops.forEach((s) => ol.append(el('li', null, `${s.name} (+${s.leg_km} km, ${s.walk_min} min walk)`)));
+        li.append(ol);
+      } else {
+        li.append(el('p', 'free', 'Free day: markets, food streets or a day trip.'));
+      }
+      return li;
+    }));
+  }
+
+  function renderPacking(plan) {
+    const items = T.packingList(tripForecast(plan.weather), settings.days, { kids: settings.kids, business: settings.work });
+    const key = `trip-planner:packed:${placeKey()}`;
+    const checked = store.get(key, {});
+    state.packing = { items, checked };
+    let group = '';
+    const nodes = [];
+    items.forEach((it) => {
+      if (it.group !== group) {
+        group = it.group;
+        nodes.push(el('li', 'group', group));
+      }
+      const li = el('li', checked[it.id] ? 'done' : '');
+      const label = el('label');
+      const box = el('input');
+      box.type = 'checkbox';
+      box.checked = !!checked[it.id];
+      box.addEventListener('change', () => {
+        if (box.checked) checked[it.id] = true;
+        else delete checked[it.id];
+        store.set(key, checked);
+        li.className = box.checked ? 'done' : '';
+        updatePackCount();
+      });
+      label.append(box, el('span', null, it.item));
+      li.append(label);
+      nodes.push(li);
+    });
+    $('packing').replaceChildren(...nodes);
+    updatePackCount();
+  }
+  function updatePackCount() {
+    const { items, checked } = state.packing;
+    const done = items.filter((i) => checked[i.id]).length;
+    $('packCount').textContent = `${done} / ${items.length} packed`;
+  }
+  $('packReset').addEventListener('click', () => {
+    store.set(`trip-planner:packed:${placeKey()}`, {});
+    if (state.plan) renderPacking(state.plan);
+  });
+
+  function renderBudget() {
+    const b = T.tripBudget({ days: settings.days, travellers: settings.people, ...settings.budget });
+    state.budget = b;
+    if (!b.ok) {
+      $('budgetRows').replaceChildren();
+      $('budgetTotal').textContent = b.error;
+      return;
+    }
+    $('budgetRows').replaceChildren(...b.lines.map((l) => {
+      const tr = el('tr');
+      tr.append(el('td', null, l.label), el('td', null, money(l.amount)));
+      return tr;
+    }));
+    const total = $('budgetTotal');
+    total.replaceChildren(document.createTextNode(`Total ${money(b.total)} `),
+      el('span', 'muted', `· ${money(b.perPerson)} per person · ${money(b.perDay)} per day`));
+  }
+
+  function renderPlanner(plan) {
+    $('tripStart').value = settings.start;
+    $('tripStart').min = todayISO();
+    $('tripDays').value = settings.days;
+    $('tripPeople').value = settings.people;
+    $('tripKids').checked = settings.kids;
+    $('tripWork').checked = settings.work;
+    $('currency').value = settings.currency;
+    document.querySelectorAll('[data-b]').forEach((i) => { i.value = settings.budget[i.dataset.b]; });
+    renderFacts(plan);
+    renderItinerary(plan);
+    renderPacking(plan);
+    renderBudget();
+  }
+
+  const onSettings = () => {
+    settings.start = $('tripStart').value && T.daysUntil($('tripStart').value) >= 0 ? $('tripStart').value : todayISO();
+    settings.days = clampInt($('tripDays').value, 1, 7, 2);
+    settings.people = clampInt($('tripPeople').value, 1, 20, 1);
+    settings.kids = $('tripKids').checked;
+    settings.work = $('tripWork').checked;
+    saveSettings();
+    if (state.plan) renderPlanner(state.plan);
+  };
+  ['tripStart', 'tripDays', 'tripPeople', 'tripKids', 'tripWork'].forEach((id) => $(id).addEventListener('change', onSettings));
+  $('currency').addEventListener('change', (e) => { settings.currency = e.target.value; saveSettings(); renderBudget(); });
+  document.querySelectorAll('[data-b]').forEach((input) => input.addEventListener('input', () => {
+    const n = Number(input.value);
+    settings.budget[input.dataset.b] = Number.isFinite(n) && n >= 0 ? n : 0;
+    saveSettings();
+    renderBudget();
+  }));
+
+  function download(name, text, type) {
+    const a = el('a');
+    a.href = URL.createObjectURL(new Blob([text], { type }));
+    a.download = name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 0);
+  }
+  const fileSafe = (s) => s.replace(/[^\w-]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'trip';
+
+  $('icsBtn').addEventListener('click', () => {
+    if (!state.plan) return;
+    const names = (state.itinerary || []).flatMap((d) => d.stops.map((s) => s.name));
+    download(`${fileSafe(state.plan.place.name)}-trip.ics`,
+      T.tripICS({ place: state.plan.place.name, start: settings.start, days: settings.days, notes: names.length ? `Plan: ${names.join(', ')}` : '' }),
+      'text/calendar');
+  });
+  $('sheetBtn').addEventListener('click', () => {
+    if (!state.plan) return;
+    download(`${fileSafe(state.plan.place.name)}-trip.txt`,
+      T.tripSheet(state.plan, { itineraryDays: state.itinerary, packing: state.packing.items, checked: state.packing.checked,
+        budget: state.budget, symbol: settings.currency, temp }),
+      'text/plain');
+  });
+
+  // ---------------- saved trips ----------------
+  function renderSaved() {
+    const list = store.get(SAVED_KEY, []);
+    $('savedWrap').hidden = !list.length;
+    $('savedTrips').replaceChildren(...list.map((t) => {
+      const li = el('li');
+      const open = el('button', 'open', t.name);
+      open.type = 'button';
+      open.title = t.query;
+      open.addEventListener('click', () => {
+        Object.assign(settings, { start: T.daysUntil(t.start) >= 0 ? t.start : todayISO(), days: t.days });
+        saveSettings();
+        ask(t.query);
+      });
+      const x = el('button', 'icon-x', '×');
+      x.type = 'button';
+      x.setAttribute('aria-label', `Remove ${t.name}`);
+      x.addEventListener('click', () => {
+        store.set(SAVED_KEY, store.get(SAVED_KEY, []).filter((s) => s.query !== t.query));
+        renderSaved();
+      });
+      li.append(open, el('span', 'note', `${t.start} · ${t.days}d`), x);
+      return li;
+    }));
+  }
+  $('saveTripBtn').addEventListener('click', (e) => {
+    if (!state.plan) return;
+    const query = new URLSearchParams(window.location.search).get('q') || state.plan.place.name;
+    store.set(SAVED_KEY, T.saveTrip(store.get(SAVED_KEY, []), { query, name: state.plan.place.name, start: settings.start, days: settings.days }));
+    renderSaved();
+    const btn = e.currentTarget;
+    btn.textContent = '★ Saved';
+    setTimeout(() => { btn.textContent = '☆ Save trip'; }, 1400);
+  });
+
   // ---------------- init ----------------
   setUnit(store.get(UNIT_KEY, 'C') === 'F' ? 'F' : 'C');
   renderRecent();
+  renderSaved();
   const q = new URLSearchParams(window.location.search).get('q');
   if (q) ask(q.slice(0, 500));
 })();

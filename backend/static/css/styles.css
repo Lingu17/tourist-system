@@ -98,6 +98,48 @@ textarea:focus, .btn:focus-visible, .chip:focus-visible, .unit:focus-visible { o
 .places .name:hover { color: var(--primary); }
 .place-meta { flex-wrap: wrap; }
 
+/* ---------- trip tools ---------- */
+.panel h2, .mini-title { font-size: 1rem; margin: 0; }
+.mini-title { font-size: .85rem; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin-bottom: .35rem; }
+.saved-list { list-style: none; padding: 0; margin: 0; display: grid; gap: .35rem; max-height: 180px; overflow-y: auto; }
+.saved-list li { display: flex; align-items: center; gap: .4rem; font-size: .88rem; }
+.saved-list .open { font: inherit; border: 0; background: none; color: var(--primary); cursor: pointer; padding: 0; text-align: left; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.saved-list .note { color: var(--muted); font-size: .8rem; }
+.icon-x { font: inherit; border: 0; background: none; color: var(--muted); cursor: pointer; padding: 0 .25rem; }
+.icon-x:hover { color: #b42318; }
+.planner-head { display: flex; justify-content: space-between; align-items: baseline; gap: .75rem; flex-wrap: wrap; margin-bottom: .75rem; }
+.planner-head p { margin: 0; }
+.planner-form, .budget-form { display: flex; flex-wrap: wrap; gap: .6rem 1rem; align-items: end; }
+.planner-form label, .budget-form label, .card-head label { display: grid; gap: .2rem; font-size: .8rem; color: var(--muted); }
+.planner-form input, .budget-form input, select { font: inherit; color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: .4rem .55rem; background: var(--surface); }
+.planner-form input[type="number"] { width: 5.5rem; }
+.planner-form label.check { display: flex; align-items: center; gap: .35rem; color: var(--text); font-size: .88rem; padding-bottom: .45rem; }
+.budget-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; }
+.budget-form input { width: 100%; }
+input:focus, select:focus { outline: 2px solid var(--primary); outline-offset: 1px; }
+.itinerary { list-style: none; padding: 0; margin: 1rem 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: .6rem; }
+.itinerary > li { border: 1px solid var(--border); border-radius: 10px; padding: .7rem .8rem; background: var(--surface-2); }
+.itinerary .day-head { display: flex; justify-content: space-between; gap: .5rem; font-weight: 600; }
+.itinerary .day-meta { font-size: .8rem; color: var(--muted); margin: .15rem 0 .4rem; }
+.itinerary ol { margin: 0; padding-left: 1.2rem; font-size: .88rem; display: grid; gap: .15rem; }
+.itinerary .free { font-size: .85rem; color: var(--muted); margin: 0; }
+.planner-actions { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: .9rem; }
+.two-col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.card-head { display: flex; justify-content: space-between; align-items: center; gap: .5rem; margin-bottom: .7rem; flex-wrap: wrap; }
+.packing { list-style: none; padding: 0; margin: 0; display: grid; gap: .3rem; }
+.packing label { display: flex; gap: .5rem; align-items: flex-start; font-size: .9rem; cursor: pointer; }
+.packing input { margin-top: .2rem; accent-color: var(--primary); }
+.packing .done span { color: var(--muted); text-decoration: line-through; }
+.packing .group { font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-top: .4rem; }
+.link-btn { font: inherit; font-size: .82rem; border: 0; background: none; color: var(--primary); cursor: pointer; padding: .5rem 0 0; }
+.budget-table { width: 100%; border-collapse: collapse; margin-top: .8rem; font-size: .9rem; font-variant-numeric: tabular-nums; }
+.budget-table td { padding: .3rem 0; border-bottom: 1px solid var(--border); }
+.budget-table td:last-child { text-align: right; }
+.budget-total { font-weight: 700; margin: .6rem 0 0; }
+.budget-total .muted { font-weight: 400; }
+.places .visited { display: flex; align-items: center; gap: .3rem; font-size: .8rem; color: var(--muted); margin-top: .2rem; cursor: pointer; }
+.places li.is-visited .name { color: var(--muted); text-decoration: line-through; }
+
 @media print {
   .topbar, .chat-panel, .place-meta, .footer, #map { display: none !important; }
   .layout { display: block; }
@@ -111,5 +153,6 @@ textarea:focus, .btn:focus-visible, .chip:focus-visible, .unit:focus-visible { o
   .chat-panel { position: static; max-height: none; }
   .forecast { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .places { grid-template-columns: 1fr; }
+  .two-col { grid-template-columns: 1fr; }
   .now-stats { margin-left: 0; }
 }

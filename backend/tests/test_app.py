@@ -162,3 +162,11 @@ def test_index_and_health(client):
     html = client.get("/").get_data(as_text=True)
     assert "Smart Trip Planner" in html and "leaflet" in html
     assert client.get("/healthz").get_json() == {"status": "ok"}
+
+
+def test_binds_all_interfaces_only_on_hosting_platforms():
+    import app as app_module
+
+    assert app_module.bind_host({}) == "127.0.0.1"
+    assert app_module.bind_host({"PORT": "10000"}) == "0.0.0.0"
+    assert app_module.bind_host({"PORT": "1", "HOST": "127.0.0.1"}) == "127.0.0.1"
