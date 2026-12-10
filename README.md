@@ -33,6 +33,16 @@
 
 ---
 
+## About
+
+A trip planner that starts from one sentence. Type something like "I'm going to Mysuru next week" and it finds the place, shows it on a map, gives the 7-day forecast with local time, sunrise and sunset, and lists nearby attractions with distances and walking directions.
+
+It then turns that into a plan you can use. Attractions are spread over the days of your trip with outdoor places on the driest days, and each day is ordered as a walking route. You also get a packing list built from the forecast, a trip budget per person, the time difference from home, daylight hours, a countdown, a calendar file, saved trips, "visited" ticks and an offline trip sheet. Travel tips suggest an umbrella, sunscreen or warm layers when the weather calls for it.
+
+**Who it's for:** travellers planning a city visit or weekend trip.
+
+**Data:** free public services (OpenStreetMap Nominatim and Overpass, Open-Meteo, MET Norway, Wikipedia), so no API key is needed.
+
 ## The product
 
 Planning a day trip usually means four tabs: a map, a forecast, a list of things to see and a note of what to pack.
