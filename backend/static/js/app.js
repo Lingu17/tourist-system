@@ -65,6 +65,7 @@
         body: JSON.stringify({ message }),
       });
       const data = await res.json().catch(() => ({}));
+      if (res.ok && data.place) await fillForecast(data);
       pending.className = res.ok ? 'msg bot' : 'msg err';
       pending.textContent = data.reply || 'No response.';
       if (res.ok && data.place) {
@@ -80,6 +81,26 @@
       pending.textContent = 'Could not reach the server. Please try again.';
     } finally {
       $('submit-btn').disabled = false;
+    }
+  }
+
+  // A hosting provider's shared IP can be rate-limited by Open-Meteo. The server then falls back to
+  // MET Norway, which has no daily forecast, so ask Open-Meteo from the browser instead.
+  async function fillForecast(data) {
+    const w = data.weather;
+    if (w && Array.isArray(w.daily) && w.daily.length) return;
+    const { lat, lon } = data.place;
+    if (typeof lat !== 'number' || typeof lon !== 'number') return;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 8000);
+    try {
+      const r = await fetch(window.TripTools.openMeteoUrl(lat, lon), { signal: ctrl.signal });
+      const fresh = r.ok ? window.TripTools.fromOpenMeteo(await r.json()) : null;
+      if (fresh) data.weather = fresh;
+    } catch (err) {
+      // Keep the server's weather.
+    } finally {
+      clearTimeout(timer);
     }
   }
 

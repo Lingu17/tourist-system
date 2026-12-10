@@ -87,3 +87,33 @@ test('trip sheet and saved trips', () => {
   list = T.saveTrip(list, { query: 'goa', note: 'beach' });
   assert.deepEqual(list.map((t) => t.query), ['goa', 'Mysuru']);
 });
+
+test('browser forecast fallback matches the server shape', () => {
+  const url = new URL(T.openMeteoUrl(12.3052, 76.6552));
+  assert.equal(url.host, 'api.open-meteo.com');
+  assert.equal(url.searchParams.get('forecast_days'), '7');
+  assert.equal(url.searchParams.get('timezone'), 'auto');
+
+  const raw = {
+    timezone: 'Asia/Kolkata', utc_offset_seconds: 19800,
+    current_weather: { temperature: 24.5, windspeed: 9.1, is_day: 1, weathercode: 3 },
+    hourly: { precipitation_probability: [10, 35, null, 20] },
+    daily: {
+      time: ['2026-12-11', '2026-12-12'], weathercode: [61, 0],
+      temperature_2m_max: [28, 30], temperature_2m_min: [18, 19], precipitation_probability_max: [60, 5],
+      sunrise: ['2026-12-11T06:31', '2026-12-12T06:32'], sunset: ['2026-12-11T17:58', '2026-12-12T17:58'],
+    },
+  };
+  const w = T.fromOpenMeteo(raw, new Date('2026-12-11T08:00:00Z'));
+  assert.equal(w.source, 'Open-Meteo');
+  assert.equal(w.local_time, 'Fri 11 Dec, 13:30');
+  assert.deepEqual(w.current, { temperature: 24.5, windspeed: 9.1, is_day: true, description: 'Overcast', icon: '☁️' });
+  assert.equal(w.rain_chance, 35);
+  assert.equal(w.daily.length, 2);
+  assert.deepEqual(w.daily[0], {
+    date: '2026-12-11', max: 28, min: 18, rain_chance: 60,
+    sunrise: '2026-12-11T06:31', sunset: '2026-12-11T17:58', description: 'Light rain', icon: '🌦️',
+  });
+  assert.equal(T.fromOpenMeteo({}), null);
+  assert.equal(T.describeCode(null).description, 'Unknown');
+});

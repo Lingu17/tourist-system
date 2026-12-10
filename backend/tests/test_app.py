@@ -170,3 +170,26 @@ def test_binds_all_interfaces_only_on_hosting_platforms():
     assert app_module.bind_host({}) == "127.0.0.1"
     assert app_module.bind_host({"PORT": "10000"}) == "0.0.0.0"
     assert app_module.bind_host({"PORT": "1", "HOST": "127.0.0.1"}) == "127.0.0.1"
+
+
+def test_met_norway_fallback_describes_current_weather(monkeypatch):
+    def fake(method, url, **kw):
+        if "open-meteo" in url:
+            raise agents.requests.ConnectionError("rate limited")
+        return {"properties": {"timeseries": [{"data": {
+            "instant": {"details": {"air_temperature": 21.4, "wind_speed": 5.0}},
+            "next_1_hours": {"summary": {"symbol_code": "lightrainshowers_night"}},
+        }}]}}
+    monkeypatch.setattr(agents, "cached_json", fake)
+    w = agents.WeatherAgent().get_forecast(12.3, 76.65)
+    assert w["source"] == "MET Norway"
+    assert w["current"] == {"temperature": 21.4, "windspeed": 18.0, "is_day": False,
+                            "description": "Rain showers", "icon": "🌦️"}
+    assert w["daily"] == []
+
+
+@pytest.mark.parametrize("symbol, code", [
+    ("clearsky_day", 0), ("cloudy", 3), ("heavyrainandthunder", 95), ("rain", 63), (None, None), ("mystery", None),
+])
+def test_met_symbol_code(symbol, code):
+    assert agents.met_symbol_code(symbol) == code

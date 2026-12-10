@@ -100,6 +100,28 @@ WEATHER_CODES = {
 }
 
 
+# MET Norway symbol names (without _day/_night) mapped to the nearest WMO code.
+MET_SYMBOLS = {
+    "clearsky": 0, "fair": 1, "partlycloudy": 2, "cloudy": 3, "fog": 45,
+    "lightrain": 61, "rain": 63, "heavyrain": 65,
+    "lightrainshowers": 80, "rainshowers": 81, "heavyrainshowers": 82,
+    "lightsleet": 66, "sleet": 66, "heavysleet": 67,
+    "lightsleetshowers": 66, "sleetshowers": 66, "heavysleetshowers": 67,
+    "lightsnow": 71, "snow": 73, "heavysnow": 75,
+    "lightsnowshowers": 85, "snowshowers": 85, "heavysnowshowers": 86,
+}
+
+
+def met_symbol_code(symbol: str | None) -> int | None:
+    """WMO code for a MET Norway symbol such as 'lightrainshowers_day'."""
+    if not symbol:
+        return None
+    base = symbol.split("_")[0]
+    if "thunder" in base:
+        return 95
+    return MET_SYMBOLS.get(base)
+
+
 def describe_code(code) -> dict:
     try:
         key = int(code)
@@ -223,11 +245,18 @@ class WeatherAgent:
         # MET Norway asks for at most 4 decimals and has no rain probability.
         data = cached_json("GET", self.MET_NORWAY, headers=self.headers,
                            params={"lat": round(lat, 4), "lon": round(lon, 4)})
-        now = data["properties"]["timeseries"][0]
-        temp = now["data"]["instant"]["details"]["air_temperature"]
+        now = data["properties"]["timeseries"][0]["data"]
+        details = now["instant"]["details"]
+        symbol = ((now.get("next_1_hours") or now.get("next_6_hours") or {}).get("summary") or {}).get("symbol_code")
+        wind = details.get("wind_speed")  # m/s
         return {
             "source": "MET Norway", "timezone": "UTC", "local_time": None,
-            "current": {"temperature": temp, "windspeed": None, "is_day": True, **describe_code(None)},
+            "current": {
+                "temperature": details["air_temperature"],
+                "windspeed": round(wind * 3.6, 1) if isinstance(wind, (int, float)) else None,
+                "is_day": not (symbol or "").endswith("_night"),
+                **describe_code(met_symbol_code(symbol)),
+            },
             "rain_chance": None, "daily": [],
         }
 

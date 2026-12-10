@@ -214,11 +214,69 @@
     return lines.join('\n') + '\n';
   }
 
+  // WMO weather codes, the same table the server uses.
+  const WEATHER_CODES = {
+    0: ['Clear sky', '☀️'], 1: ['Mainly clear', '🌤️'], 2: ['Partly cloudy', '⛅'], 3: ['Overcast', '☁️'],
+    45: ['Fog', '🌫️'], 48: ['Rime fog', '🌫️'], 51: ['Light drizzle', '🌦️'], 53: ['Drizzle', '🌦️'],
+    55: ['Dense drizzle', '🌧️'], 61: ['Light rain', '🌦️'], 63: ['Rain', '🌧️'], 65: ['Heavy rain', '🌧️'],
+    66: ['Freezing rain', '🌧️'], 67: ['Freezing rain', '🌧️'], 71: ['Light snow', '🌨️'], 73: ['Snow', '🌨️'],
+    75: ['Heavy snow', '❄️'], 77: ['Snow grains', '🌨️'], 80: ['Rain showers', '🌦️'], 81: ['Rain showers', '🌧️'],
+    82: ['Violent showers', '⛈️'], 85: ['Snow showers', '🌨️'], 86: ['Snow showers', '❄️'],
+    95: ['Thunderstorm', '⛈️'], 96: ['Thunderstorm, hail', '⛈️'], 99: ['Thunderstorm, hail', '⛈️'],
+  };
+  function describeCode(code) {
+    const c = code === null || code === undefined ? undefined : WEATHER_CODES[Number(code)];
+    return c ? { description: c[0], icon: c[1] } : { description: 'Unknown', icon: '🌡️' };
+  }
+
+  /** Open-Meteo forecast URL, asked for from the browser when the server could not get a full forecast. */
+  function openMeteoUrl(lat, lon) {
+    const p = new URLSearchParams({
+      latitude: String(lat), longitude: String(lon), current_weather: 'true',
+      hourly: 'precipitation_probability', forecast_days: '7', timezone: 'auto',
+      daily: 'weathercode,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset',
+    });
+    return `https://api.open-meteo.com/v1/forecast?${p}`;
+  }
+
+  /** Turn an Open-Meteo response into the shape the server sends, or null if it has no current weather. */
+  function fromOpenMeteo(data, now = new Date()) {
+    const cur = data && data.current_weather;
+    if (!cur || typeof cur.temperature !== 'number') return null;
+    const d = data.daily || {};
+    const at = (arr, i) => (Array.isArray(arr) && arr[i] !== undefined ? arr[i] : null);
+    const daily = (d.time || []).map((date, i) => ({
+      date,
+      max: at(d.temperature_2m_max, i), min: at(d.temperature_2m_min, i),
+      rain_chance: at(d.precipitation_probability_max, i),
+      sunrise: at(d.sunrise, i), sunset: at(d.sunset, i),
+      ...describeCode(at(d.weathercode, i)),
+    }));
+    const today = ((data.hourly && data.hourly.precipitation_probability) || []).slice(0, 24).filter((p) => typeof p === 'number');
+    const local = new Date(now.getTime() + (Number(data.utc_offset_seconds) || 0) * 1000);
+    const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const two = (n) => String(n).padStart(2, '0');
+    return {
+      source: 'Open-Meteo',
+      timezone: data.timezone || 'UTC',
+      local_time: `${DAYS[local.getUTCDay()]} ${two(local.getUTCDate())} ${MONTHS[local.getUTCMonth()]}, ${two(local.getUTCHours())}:${two(local.getUTCMinutes())}`,
+      current: {
+        temperature: cur.temperature,
+        windspeed: typeof cur.windspeed === 'number' ? cur.windspeed : null,
+        is_day: cur.is_day === undefined ? true : Boolean(cur.is_day),
+        ...describeCode(cur.weathercode),
+      },
+      rain_chance: today.length ? Math.max(...today) : null,
+      daily,
+    };
+  }
+
   /** Saved trips: newest first, one per place, at most 20. */
   function saveTrip(list, trip) {
     const key = trip.query.toLowerCase();
     return [{ ...trip }, ...list.filter((t) => t.query.toLowerCase() !== key)].slice(0, 20);
   }
 
-  return { km, walkingRoute, itinerary, packingList, tripBudget, daysUntil, tripICS, zoneOffset, timeDifference, daylight, tripSheet, saveTrip };
+  return { km, walkingRoute, itinerary, packingList, tripBudget, daysUntil, tripICS, zoneOffset, timeDifference, daylight, tripSheet, saveTrip, describeCode, openMeteoUrl, fromOpenMeteo };
 });
